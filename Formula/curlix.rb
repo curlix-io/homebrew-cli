@@ -11,7 +11,7 @@
 # It installs a prebuilt, self-contained binary (PyInstaller one-folder bundle) —
 # no Python toolchain required on the user's machine.
 class Curlix < Formula
-  desc "Authenticate and connect to databases through Curlix"
+  desc "Governed access to databases, Kubernetes, and MCP through Curlix"
   # Not the GitHub source repo (curlix-io/curlix) — that's private, so `brew info curlix` would
   # link users to a 404/login wall. The product's own public site is the right "homepage" here.
   homepage "https://curlix.io"
