@@ -1,9 +1,9 @@
-# Homebrew formula for the curlix CLI.
+# Homebrew formula for the Curlix CLI.
 #
-# This lives in the curlix tap repo (curlix-io/homebrew-cli) as Formula/curlix.rb.
-# A copy is kept here so the formula is versioned next to the build tooling; the
-# release CI (.github/workflows/release-cli.yml) regenerates the version + sha256
-# values and pushes the result to the tap on every CLI release.
+# This lives in the Curlix tap repo (curlix-io/homebrew-cli) as Formula/curlix.rb.
+# The release CI in curlix-io/curlix (.github/workflows/release-cli.yml, via
+# packaging/homebrew/update_formula.py) regenerates the version + sha256
+# values and pushes the result here on every CLI release.
 #
 #   brew tap curlix-io/cli
 #   brew install curlix
@@ -11,18 +11,26 @@
 # It installs a prebuilt, self-contained binary (PyInstaller one-folder bundle) —
 # no Python toolchain required on the user's machine.
 class Curlix < Formula
-  desc "Curlix CLI — authenticate and connect to your databases through curlix"
+  desc "Authenticate and connect to databases through Curlix"
   # Not the GitHub source repo (curlix-io/curlix) — that's private, so `brew info curlix` would
   # link users to a 404/login wall. The product's own public site is the right "homepage" here.
   homepage "https://curlix.io"
+
+  # Top-level url is the macOS arm64 build; Linux legs override below.
+  # (A url only inside on_macos/on_arm fails tap validation on Intel macOS
+  # simulations: "formula requires at least a URL".)
+  url "https://github.com/curlix-io/homebrew-cli/releases/download/cli-v1.2.34/curlix-1.2.34-darwin-arm64.tar.gz"
   version "1.2.34"
+  sha256 "08934e10dc890a86a1745463acd32aed2a57ba5a694cc57bad570d0b3b2443fa"
   license :cannot_represent # Proprietary
 
+  livecheck do
+    url :stable
+    regex(/cli-v(\d+(?:\.\d+)+)/i)
+  end
+
   on_macos do
-    on_arm do
-      url "https://github.com/curlix-io/homebrew-cli/releases/download/cli-v#{version}/curlix-#{version}-darwin-arm64.tar.gz"
-      sha256 "08934e10dc890a86a1745463acd32aed2a57ba5a694cc57bad570d0b3b2443fa"
-    end
+    depends_on arch: :arm64
     # darwin-x86_64 (macos-13 runner) has never produced a successful build — every
     # release-cli.yml run for this leg has hung/been cancelled waiting on a runner.
     # Omitted rather than shipping a placeholder checksum: Homebrew reports "not
@@ -53,6 +61,11 @@ class Curlix < Formula
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/curlix --version")
+    # Linux legs are pinned to an older release (see above), so the binary's
+    # version legitimately differs from the formula version there. Assert a
+    # semver prints everywhere, and the exact version where the url is current.
+    output = shell_output("#{bin}/curlix --version")
+    assert_match(/\d+\.\d+\.\d+/, output)
+    assert_match version.to_s, output if OS.mac? && Hardware::CPU.arm?
   end
 end

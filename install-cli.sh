@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the curlix CLI binary from a GitHub Release (no Homebrew required).
+# Install the Curlix CLI binary from a GitHub Release (no Homebrew required).
 #
 # Usage:
 #   curl -fsSL https://releases.curlix.io/release/install-cli.sh | bash
@@ -7,10 +7,11 @@
 #   curl -fsSL ... | bash -s -- --install-dir ~/.local/bin
 #
 # releases.curlix.io/release/install-cli.sh is a Cloudflare Worker redirect
-# (infrastructure/cloudflare-workers/releases-redirect/) in front of a *mirrored copy* of this
-# file on curlix-io/homebrew-cli, not this file directly — curlix-io/curlix (this repo) is private, so
-# raw.githubusercontent.com can't serve from it publicly. The release-cli.yml "tap" job copies
-# this file into the curlix-io/homebrew-cli repo on every release; edit it here, it ships from there.
+# (infrastructure/cloudflare-workers/releases-redirect/ in curlix-io/curlix) in
+# front of a mirrored copy of this file on curlix-io/homebrew-cli — curlix-io/curlix
+# is private, so raw.githubusercontent.com can't serve from it publicly. The
+# release-cli.yml "tap" job copies this file into curlix-io/homebrew-cli on every
+# release; edit it in curlix-io/curlix, it ships from the tap.
 #
 # Environment:
 #   CURLIX_CLI_VERSION   — release tag suffix (default: latest cli-v* release)
@@ -23,7 +24,7 @@ VERSION="${CURLIX_CLI_VERSION:-}"
 
 usage() {
   cat <<'EOF'
-install-cli.sh — download and install the curlix CLI binary
+install-cli.sh — download and install the Curlix CLI binary
 
 Options:
   --version VER       Install cli-vVER (default: latest GitHub release)
@@ -83,7 +84,16 @@ need_cmd() {
 
 need_cmd curl
 need_cmd tar
-need_cmd shasum
+
+# macOS ships shasum; most Linux distros ship sha256sum instead.
+if command -v shasum >/dev/null 2>&1; then
+  SHA256_CHECK=(shasum -a 256 -c)
+elif command -v sha256sum >/dev/null 2>&1; then
+  SHA256_CHECK=(sha256sum -c)
+else
+  echo "Required command not found: shasum or sha256sum" >&2
+  exit 1
+fi
 
 if [[ -z "$VERSION" ]]; then
   need_cmd python3
@@ -98,6 +108,19 @@ fi
 TAG="cli-v${VERSION}"
 ASSET="curlix-${VERSION}-${OS}-${ARCH}.tar.gz"
 BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
+
+# Not every release carries every platform (e.g. cli-v1.2.34 is darwin-arm64
+# only; Linux is pinned to 1.2.3). Fail with the fix, not a bare curl 404.
+if ! curl -fsIL -o /dev/null "${BASE_URL}/${ASSET}"; then
+  echo "No ${OS}-${ARCH} build in ${TAG} (${ASSET} not found)." >&2
+  if [[ "$OS" == "linux" ]]; then
+    echo "Latest Linux build is 1.2.3 — retry with: --version 1.2.3" >&2
+  elif [[ "$OS" == "darwin" && "$ARCH" == "x86_64" ]]; then
+    echo "macOS Intel builds are not available yet; Apple Silicon is supported." >&2
+  fi
+  exit 1
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -106,7 +129,7 @@ curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
 curl -fsSL "${BASE_URL}/${ASSET}.sha256" -o "${TMP}/${ASSET}.sha256"
 
 echo "==> Verifying checksum"
-( cd "$TMP" && shasum -a 256 -c "${ASSET}.sha256" )
+( cd "$TMP" && "${SHA256_CHECK[@]}" "${ASSET}.sha256" )
 
 echo "==> Extracting"
 tar -C "$TMP" -xzf "${TMP}/${ASSET}"

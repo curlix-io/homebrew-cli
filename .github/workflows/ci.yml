@@ -15,14 +15,33 @@ concurrency:
 jobs:
   audit:
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           path: homebrew-tap
 
+      # Homebrew no longer loads formulae from paths; tap the checkout locally
+      # and address formulae by tap-qualified name.
+      - name: tap checkout
+        run: brew tap curlix-io/cli "$GITHUB_WORKSPACE/homebrew-tap"
+
       - name: brew style
-        run: brew style --formula homebrew-tap/Formula/curlix.rb
+        run: |
+          for formula in homebrew-tap/Formula/*.rb; do
+            name="$(basename "$formula" .rb)"
+            brew style "curlix-io/cli/$name"
+          done
 
       - name: brew audit
-        run: brew audit --strict --formula homebrew-tap/Formula/curlix.rb
+        run: |
+          for formula in homebrew-tap/Formula/*.rb; do
+            name="$(basename "$formula" .rb)"
+            brew audit --strict "curlix-io/cli/$name"
+          done
+
+      - name: brew install + test (curlix)
+        run: |
+          brew install curlix-io/cli/curlix
+          brew test curlix-io/cli/curlix
+          curlix --version
