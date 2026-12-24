@@ -1,4 +1,4 @@
-# curlix Homebrew tap
+# Curlix Homebrew tap
 
 Install the Curlix CLI (auth-first client for `login`, `connect`, etc.):
 
@@ -18,6 +18,18 @@ brew install curlix-io/cli/curlix
 [`homebrew-<tapname>`] is what makes the short `curlix-io/cli` form above resolve without
 needing the full repo URL.)
 
+## Platforms
+
+| Platform | Version |
+| --- | --- |
+| macOS arm64 | 1.2.34 |
+| Linux arm64 / x86_64 | 1.2.3 (pinned — later Linux builds did not complete) |
+| macOS x86_64 | not available (no build yet) |
+
+`Formula/curlix.rb`'s own comments carry the per-platform detail. The Curlix
+Gateway / Curlix Connector binary (`curlix-gateway`, roles `gateway|connector`)
+is not in this tap — it ships as a container image and Helm chart.
+
 ## Layout
 
 - `Formula/curlix.rb` — downloads prebuilt binaries from this tap's own GitHub Releases
@@ -25,12 +37,10 @@ needing the full repo URL.)
   not from [curlix-io/curlix](https://github.com/curlix-io/curlix) — that repo is private, so its
   own `cli-v*` releases (created by the same release job, before publishing here) are an internal
   CI record only and aren't fetchable by `brew`/`curl` outside the org.
+- `install-cli.sh` — the same install without Homebrew:
+  `curl -fsSL https://releases.curlix.io/release/install-cli.sh | bash`
 
-The canonical formula template lives in the main repo at `packaging/homebrew/curlix.rb`. The
-**Release CLI** workflow (or `packaging/publish-cli-local.sh` for a manual release) updates this
-file on each CLI release when `HOMEBREW_TAP_TOKEN` is configured, and pushes the result here.
-
-Real `cli-v*` releases with real checksums exist — `brew install curlix` works. Note some
-platform legs may lag behind the latest version or be temporarily unavailable if a given
-release's build matrix didn't complete for that platform (check `Formula/curlix.rb`'s own
-comments for the current per-platform pinned version).
+The **Release CLI** workflow in curlix-io/curlix (or `packaging/publish-cli-local.sh`
+for a manual release) updates the formula's version + sha256 values via
+`packaging/homebrew/update_formula.py` on each CLI release when
+`HOMEBREW_TAP_TOKEN` is configured, and pushes the result here.
